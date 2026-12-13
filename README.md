@@ -22,7 +22,7 @@
 
 AdvancedRPC expands BeamNG.drive's Discord Rich Presence with editable text, automatic profiles, and live game data. Configure everything directly in **Esc → Mods → AdvancedRPC**.
 
-**Version 1.1.1 · Tested with BeamNG.drive 0.40.3 and 0.40.5 · English and Russian interface**
+**Version 1.2.0 · English, German, French and Russian interface**
 
 **The bridge is optional.** The default **BeamNG Native** mode works through the game's built-in Discord connection. Use **Custom Application** mode and the bridge when you want to connect your own Discord application and use additional activity features.
 
@@ -37,10 +37,18 @@ AdvancedRPC expands BeamNG.drive's Discord Rich Presence with editable text, aut
 - **RLS Career Overhaul:** detect the active RLS career and read its own progress, deliveries, part shopping, garage state, and available jobs or events.
 - **BeamMP support:** show available server information and player counts.
 - **Split Screen:** choose which local player's vehicle and telemetry appear in your activity.
-- **Ready presets:** create Career, RLS Career Overhaul, Deliveries, BeamMP, and Split Screen profiles with optional automatic rules.
-- **English and Russian:** follow the game language or choose an interface language in General. Your custom status text stays unchanged.
+- **Ready presets:** create GPS route, Racing, Drifting, Career, RLS Career Overhaul, Deliveries, BeamMP, and Split Screen profiles with optional automatic rules.
+- **Four interface languages:** follow the game language or choose an interface language in General. Your custom status text stays unchanged.
 - **Image URL checks:** validate resolved links, detect length limits, and retry external image loading with an explanation of failures or game restrictions.
 - **In-game preview:** inspect the active profile, resolved variables, and outgoing activity.
+
+### New in 1.2.0
+
+- **GPS route:** the default activity can show the remaining road distance in kilometres or miles, switching to metres or feet near the destination. A named map marker can supply the destination. An arbitrary waypoint uses “GPS route”. Route information clears when navigation ends. GPS follows local player 1.
+- **Racing:** show the tracked vehicle’s current lap in races that use BeamNG’s race system. After the finish, the best lap from that race stays available for 60 seconds.
+- **Drifting:** show an active drift or the last completed chain for 60 seconds. Choose the most recent or highest banked score for the tracked vehicle in the current level.
+- In **Profiles → Ready presets**, create **GPS route**, **Racing** or **Drifting** with an automatic rule. Put race and drift rules above GPS if they should take priority. For a custom layout, use `{route_distance}`, `{route_destination|GPS route}`, `{race_status}`, `{race_lap}`, `{race_best_lap}`, `{drift_status}`, `{drift_last}` or `{drift_best}`.
+- German and French are available explicitly or through automatic game-language detection. Your saved status templates keep their own wording.
 
 ### New in 1.1.1
 
@@ -85,7 +93,7 @@ For a manual update, replace the previous AdvancedRPC ZIP instead of keeping bot
 
 ## Profiles, languages, and Split Screen
 
-Open **General → Interface and local player** to choose **Use game language**, **English**, or **Русский**. Automatic language selection uses Russian for a Russian game interface and English for other languages. This setting changes the mod interface, not your saved Discord text.
+Open **General → Interface and local player** to choose **Use game language**, **English**, **Deutsch**, **Français** or **Русский**. Automatic selection follows these languages, including regional variants, and defaults to English for other languages. This setting changes the mod interface, not your saved Discord text.
 
 In **Profiles → Ready presets**, choose a template and click **Create from preset**. The new profile can be edited freely. If **Add an automatic rule** is enabled, its rule is inserted at the top of the Rules list. Enable automatic rules in General and keep specific rules, such as Deliveries, above broader ones, such as Career.
 

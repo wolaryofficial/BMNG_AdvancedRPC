@@ -19,8 +19,110 @@ local function numberText(value)
   return string.format("%.0f", math.floor(value))
 end
 
+local function coordinates(pos)
+  local kind = type(pos)
+  if kind ~= "table" and kind ~= "cdata" and kind ~= "userdata" then return end
+  local x, y, z = pos.x, pos.y, pos.z
+  if kind == "table" and x == nil then x, y, z = pos[1], pos[2], pos[3] end
+  if type(x) == "number" and type(y) == "number" and type(z) == "number" then return x, y, z end
+end
+
 function M.new()
   local self = {maps = {}, vehicles = {}, playerCount = nil, playerLimit = nil, vehicleId = nil}
+
+  function self:clearDriving()
+    self.race, self.finish, self.drift, self.routeTarget, self.routeName = nil, nil, nil, nil, nil
+  end
+
+  function self:raceEvent(data, vehicleId)
+    local race = data and data.race
+    local state = race and race.states and race.states[vehicleId]
+    if not state then return end
+    if state.complete then
+      if self.race ~= race then return end
+      local best
+      for _, lap in ipairs(state.historicTimes or {}) do
+        if type(lap.duration) == "number" and lap.duration > 0 and lap.duration < (best or math.huge) then best = lap.duration end
+      end
+      self.race = nil
+      if best then
+        local ms = math.floor(best * 1000 + 0.5)
+        self.finish = {id = vehicleId, untilTime = os.time() + 60, best = string.format("%d:%02d.%03d", math.floor(ms / 60000), math.floor(ms / 1000) % 60, ms % 1000)}
+      end
+    elseif race.started and state.active then
+      self.race, self.finish = race, nil
+    elseif self.race == race then
+      self.race = nil
+    end
+  end
+
+  function self:driftScored(points, vehicleId)
+    if not vehicleId or type(points) ~= "number" or points < 1 or not (points < math.huge) then return end
+    local previous = self.drift
+    local best = previous and previous.id == vehicleId and previous.best or 0
+    self.drift = {id = vehicleId, last = math.floor(points), best = math.max(best, math.floor(points)), untilTime = os.time() + 60}
+  end
+
+  function self:sampleDriving(ctx, config)
+    local nav = rawget(extensions, "core_groundMarkers")
+    local distance = ctx.trackedPlayer == 0 and call(nav, "currentlyHasTarget") and call(nav, "getPathLength")
+    if type(distance) == "number" and distance > 0 and distance < math.huge then
+      ctx.flags.route = true
+      local imperial = config.units == "imperial" or (config.units == "game" and settings.getValue("uiUnitLength") == "imperial")
+      local unit = imperial and 1609.344 or 1000
+      if distance < unit / 10 then
+        ctx.route_distance = string.format("%.0f %s", imperial and distance / 0.3048 or distance, imperial and "ft" or "m")
+      else
+        ctx.route_distance = string.format("%.1f %s", distance / unit, imperial and "mi" or "km")
+      end
+      local x, y, z = coordinates(call(nav, "getTargetPos"))
+      local previous = self.routeTarget
+      if not x then
+        self.routeTarget, self.routeName = nil, nil
+      elseif not previous or x ~= previous[1] or y ~= previous[2] or z ~= previous[3] then
+        self.routeTarget, self.routeName = {x, y, z}, nil
+        local pois = call(rawget(extensions, "gameplay_rawPois"), "getRawPoiListByLevel", ctx.map_id)
+        for _, poi in ipairs(type(pois) == "table" and pois or {}) do
+          local marker = poi.markerInfo and poi.markerInfo.bigmapMarker
+          local px, py, pz = coordinates(marker and marker.pos)
+          if px and (px-x)^2 + (py-y)^2 + (pz-z)^2 <= 4 then
+            local name = marker.name
+            if not name and poi.data and poi.data.missionId then
+              local mission = call(gameplay_missions_missions, "getMissionById", poi.data.missionId)
+              name = mission and mission.name
+            end
+            self.routeName = translated(name)
+            if self.routeName then break end
+          end
+        end
+      end
+      ctx.route_destination = self.routeName
+    else
+      self.routeTarget, self.routeName = nil, nil
+    end
+    local id = ctx.vehicleId
+    local race = self.race
+    local state = id and race and race.states[id]
+    if state and state.active and race.started then
+      ctx.flags.race = true
+      ctx.race_lap = tostring((state.currentLap or 0) + 1)
+      ctx.race_status = "Lap " .. ctx.race_lap
+    elseif self.finish and self.finish.id == id and os.time() < self.finish.untilTime then
+      ctx.flags.race = true
+      ctx.race_best_lap = self.finish.best
+      ctx.race_status = "Best lap | " .. self.finish.best
+    end
+    if race and (not state or not race.started) then self.race = nil end
+    local score = id and call(rawget(extensions, "gameplay_drift_scoring"), "getScore", id)
+    local chain = type(score) == "table" and tonumber(score.cachedScore) or 0
+    local drift = self.drift
+    if drift and drift.id ~= id then self.drift, drift = nil, nil end
+    if chain > 0 or (drift and os.time() < drift.untilTime) then
+      ctx.flags.drift = true
+      if drift then ctx.drift_last, ctx.drift_best = tostring(drift.last), tostring(drift.best) end
+      ctx.drift_status = chain > 0 and "Drifting" or ("Last chain | " .. ctx.drift_last .. " pts")
+    end
+  end
 
   function self:observePlayerCount(value)
     local current, maximum = tostring(value):match("(%d+)%s*/%s*(%d+)")
@@ -178,6 +280,7 @@ function M.new()
       if ctx.playerLimit then ctx.max_players = tostring(ctx.playerLimit) end
     else self.playerCount, self.playerLimit = nil, nil end
     flags.freeroam = not flags.menu and not flags.career and not flags.scenario and not flags.mission and not flags.splitscreen
+    if flags.menu or flags.loading then self:clearDriving() else self:sampleDriving(ctx, config) end
     ctx.isPaused = call(simTimeAuthority, "getPause") == true
     ctx.paused = ctx.isPaused and "Paused" or "Playing"
     local mode = "Free roam"
@@ -187,6 +290,10 @@ function M.new()
     ctx.mode = mode == "Career" and flags.rls_career and "RLS Career Overhaul" or mode
     ctx.activity = ctx.mode .. (mode == "Career" and " | " .. ctx.career_activity or "") .. (mode == "Split Screen" and " | " .. (flags.walking and "Walking" or ctx.split_mode) or "") .. (ctx.vehicle and not flags.menu and not flags.loading and " | " .. ctx.vehicle or "")
     ctx.location = flags.beammp and (ctx.server or "Multiplayer") or ctx.map or "Main menu"
+    if (mode == "Free roam" or mode == "Career" or mode == "BeamMP") and flags.route and not flags.race and not flags.drift then
+      local route = (ctx.route_destination and "Driving to " .. ctx.route_destination or "GPS route") .. " | " .. ctx.route_distance
+      ctx.activity = mode == "Career" and (ctx.activity .. " | " .. route) or route
+    end
     if ctx.isPaused and not flags.menu then ctx.activity = "Paused | " .. ctx.activity end
     local tod = level ~= "" and call(core_environment, "getTimeOfDay")
     if tod and type(tod.time) == "number" then

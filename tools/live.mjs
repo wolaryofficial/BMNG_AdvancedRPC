@@ -41,7 +41,7 @@ const created = []
 try {
   await open()
   assert.equal(await ui('return document.querySelector(".arpc-credit").textContent'), 'made by wolary (w0kx)')
-  assert.equal(await ui('return document.querySelector(".arpc-version").textContent'), 'v1.1.1')
+  assert.equal(await ui('return document.querySelector(".arpc-version").textContent'), 'v1.2.0')
   await until(() => ui('const icon=document.querySelector(".arpc-logo");return !!icon && icon.complete && icon.naturalWidth>0'), 'mod icon')
   assert((await settings()).contexts.includes('career_delivery'))
   assert((await settings()).variables.career_activity)
@@ -51,6 +51,10 @@ try {
   await until(async () => (await settings()).settings.updateInterval === 8, 'interval autosave')
   assert.equal((await settings()).saved, true)
   console.log('PASS native menu, icon, credit, version, career controls and fast interval autosave')
+  for (const [label, general] of [['Deutsch', 'Allgemein'], ['Français', 'Général']]) {
+    await select('language', label)
+    await until(() => ui('return document.querySelector("[data-tab=General]").textContent.trim()===' + JSON.stringify(general)), label)
+  }
   await select('language', 'Русский')
   await until(() => ui('return document.querySelector("[data-tab=General]").textContent.trim()==="Основное"'), 'Russian interface')
   assert((await ui('return document.querySelector("[data-field=trackedPlayer]").textContent')).includes('Игрок для отображения'))
@@ -61,9 +65,10 @@ try {
   await until(() => ui('return document.querySelector("[data-tab=General]").textContent.trim()==="General"'), 'English interface')
   assert((await settings()).contexts.includes('splitscreen'))
   assert((await settings()).variables.local_player)
-  console.log('PASS Russian and English interface switching and local player selection')
+  console.log('PASS German, French, Russian and English interface switching and local player selection')
   await tab('Profiles')
-  for (const [name, context] of [['Career', 'career'], ['RLS Career Overhaul', 'rls_career'], ['Deliveries', 'career_delivery'], ['BeamMP', 'beammp'], ['Split Screen', 'splitscreen']]) {
+  for (const [name, context] of [['Career', 'career'], ['RLS Career Overhaul', 'rls_career'], ['Deliveries', 'career_delivery'], ['BeamMP', 'beammp'], ['Split Screen', 'splitscreen'], ['GPS route', 'route'], ['Racing', 'race'], ['Drifting', 'drift']]) {
+    if (context === 'rls_career' && process.argv.includes('--no-rls')) continue
     await select('preset', name)
     await click('create-preset')
     await until(async () => (await settings()).settings.profiles.length === initialCount + 1, 'preset ' + name)
@@ -78,7 +83,7 @@ try {
     await until(async () => (await settings()).settings.profiles.length === initialCount, 'remove preset ' + name)
     created.pop()
   }
-  console.log('PASS all five presets through the settings UI, matching rules and deletion cleanup')
+  console.log('PASS all presets through the settings UI, matching rules and deletion cleanup')
   await tab('Profiles')
   await click('duplicate')
   await until(async () => (await settings()).settings.profiles.length === initialCount + 1, 'profile duplication')
@@ -135,7 +140,7 @@ try {
   }
   console.log('PASS ordered rules, image settings and rendered preview')
   await call('reload_ui')
-  await until(() => ui('return window.bngUiBootstrap?.status?.done===true'), 'CEF reload')
+  await until(() => ui('return window.bngUiBootstrap?.status?.done===true', 96), 'CEF reload')
   await open()
   snapshot = await settings()
   assert.equal(snapshot.settings.updateInterval, 8)

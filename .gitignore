@@ -1,0 +1,7 @@
+*.tmp
+*.log
+*.pdb
+*.bak
+bin/
+obj/
+github/

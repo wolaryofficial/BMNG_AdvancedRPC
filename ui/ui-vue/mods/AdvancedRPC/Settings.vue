@@ -250,7 +250,7 @@ const preset = ref('career'), presetRule = ref(true)
 const checkingImages = ref(false), imageChecks = ref({}), imageEpoch = ref(0)
 const tabs = ['General', 'Profiles', 'Text', 'Images', 'Buttons & timer', 'Rules', 'Preview']
 const options = pairs => computed(() => pairs.map(([value, label]) => ({ value, label: t(label) })))
-const languages = options([['auto', 'Use game language'], ['en', 'English'], ['ru', 'Русский']])
+const languages = options([['auto', 'Use game language'], ['en', 'English'], ['ru', 'Русский'], ['de', 'Deutsch'], ['fr', 'Français']])
 const transports = options([['native', 'BeamNG Native'], ['custom', 'Custom Application']])
 const units = options([['game', 'Use game settings'], ['metric', 'Metric (km/h)'], ['imperial', 'Imperial (mph)']])
 const activityTypes = options([[0, 'Playing'], [2, 'Listening'], [3, 'Watching'], [5, 'Competing']])

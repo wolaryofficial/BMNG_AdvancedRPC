@@ -428,7 +428,25 @@ function M.onVehicleResetted()
   collector.details, telemetry, nextSample = nil, nil, 0
 end
 function M.onClientStartMission() nextSample = 0 end
-function M.onClientEndMission() telemetry, nextSample = nil, 0 end
+function M.onClientEndMission() collector:clearDriving() telemetry, nextSample = nil, 0 end
+function M.onRaceStarted(data)
+  local vehicle = getPlayerVehicle(config.trackedPlayer)
+  if vehicle then collector:raceEvent(data, vehicle:getID()) end
+  nextSample = 0
+end
+M.onRacePathnodeReached = M.onRaceStarted
+M.onRaceComplete = M.onRaceStarted
+M.onRaceAborted = M.onRaceStarted
+function M.onDriftScoreWrappedUp(points, id)
+  local vehicle = getPlayerVehicle(config.trackedPlayer)
+  if vehicle and (id == vehicle:getID() or (id == nil and config.trackedPlayer == 0)) then
+    collector:driftScored(points, vehicle:getID())
+    nextSample = 0
+  end
+end
+function M.onDriftCompletedScored(data)
+  if data then M.onDriftScoreWrappedUp(data.addedScore, data.vehId) end
+end
 function M.onGameStateUpdate() nextSample = 0 end
 function M.onCareerActive() nextSample, urgent = 0, true end
 M.onOverhaulActive = M.onCareerActive

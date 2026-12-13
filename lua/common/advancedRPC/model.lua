@@ -1,6 +1,9 @@
-local M = {version = "1.1.1", schemaVersion = 1}
+local M = {version = "1.2.0", schemaVersion = 1}
 
 M.variables = {
+  route_distance = "Remaining road distance", route_destination = "GPS destination",
+  race_lap = "Current lap", race_best_lap = "Best lap time", race_status = "Lap or finish result",
+  drift_last = "Last completed drift chain", drift_best = "Best drift chain", drift_status = "Current drift or last result",
   activity = "Context-aware activity description", location = "Map or menu description",
   map = "Map name", map_id = "Map identifier", map_asset = "BeamNG map asset key",
   vehicle = "Vehicle brand and name", vehicle_model = "Vehicle model identifier",
@@ -14,8 +17,11 @@ M.variables = {
   career_profile = "Career profile name", rls_activity = "Active RLS job or event", local_player = "Tracked local player number",
   local_players = "Local player count", split_mode = "Split Screen game mode"
 }
-M.contexts = {"any", "menu", "loading", "freeroam", "career", "rls_career", "career_delivery", "career_mission", "career_shopping", "career_tutorial", "career_walking", "career_garage", "mission", "scenario", "editor", "photo", "replay", "walking", "beammp", "splitscreen"}
+M.contexts = {"any", "route", "race", "drift", "menu", "loading", "freeroam", "career", "rls_career", "career_delivery", "career_mission", "career_shopping", "career_tutorial", "career_walking", "career_garage", "mission", "scenario", "editor", "photo", "replay", "walking", "beammp", "splitscreen"}
 M.presets = {
+  {id = "route", name = "GPS route", context = "route", details = "{route_destination|GPS route}", state = "{route_distance|Calculating} remaining"},
+  {id = "race", name = "Racing", context = "race", details = "{mission|Racing} | {map|Track}", state = "{race_status|Starting grid}"},
+  {id = "drift", name = "Drifting", context = "drift", details = "Drifting | {vehicle|Car}", state = "{drift_status|Ready to drift}"},
   {id = "rls_career", name = "RLS Career Overhaul", context = "rls_career", details = "RLS Career Overhaul | {career_activity|Exploring}", state = "{map|Main menu} | {vehicle|On foot}"},
   {id = "career", name = "Career", context = "career", details = "Career | {career_activity|Exploring}", state = "{map|Main menu} | Level {career_level|1}"},
   {id = "delivery", name = "Deliveries", context = "career_delivery", details = "Delivering cargo | {vehicle|On foot}", state = "{map|Main menu} | {speed|Parked}"},
@@ -149,7 +155,7 @@ function M.validate(config)
   for _, key in ipairs({"enabled", "automatic"}) do if type(config[key]) ~= "boolean" then return false, "Invalid " .. key .. "." end end
   if not enum(config.transport, {"native", "custom"}) then return false, "Invalid connection mode." end
   if not enum(config.units, {"game", "metric", "imperial"}) then return false, "Invalid units." end
-  if not enum(config.language, {"auto", "en", "ru"}) then return false, "Invalid interface language." end
+  if not enum(config.language, {"auto", "en", "ru", "de", "fr"}) then return false, "Invalid interface language." end
   if not finite(config.trackedPlayer) or config.trackedPlayer % 1 ~= 0 or config.trackedPlayer < 0 or config.trackedPlayer > 63 then return false, "Choose a local player from 1 to 64." end
   if type(config.applicationId) ~= "string" or (config.applicationId ~= "" and (not config.applicationId:match("^%d+$") or #config.applicationId < 17 or #config.applicationId > 20)) then
     return false, "Application ID must contain 17 to 20 digits."

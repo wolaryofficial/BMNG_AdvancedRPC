@@ -1,4 +1,4 @@
-export const VERSION = "1.1.1"
+export const VERSION = "1.2.0"
 export const clone = value => JSON.parse(JSON.stringify(value))
 
 export function normalize(settings) {

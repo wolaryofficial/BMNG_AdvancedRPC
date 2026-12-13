@@ -1,4 +1,23 @@
+import de from './de.js'
+import fr from './fr.js'
+
 const ru = {
+  "GPS route": "GPS-маршрут",
+  "Racing": "Гонки",
+  "Drifting": "Дрифт",
+  "Remaining road distance": "Оставшееся расстояние по дороге",
+  "GPS destination": "Пункт назначения GPS",
+  "Current lap": "Текущий круг",
+  "Best lap time": "Лучшее время круга",
+  "Lap or finish result": "Круг или результат на финише",
+  "Last completed drift chain": "Очки за последнюю серию",
+  "Best drift chain": "Лучшая серия дрифта",
+  "Current drift or last result": "Дрифт или последний результат",
+  "Unknown variable: {field}": "Неизвестная переменная: {field}",
+  "{field} was shortened to fit Discord.": "Поле {field} сокращено до лимита Discord.",
+  "{field} is invalid or too long.": "Поле {field} содержит неверное или слишком длинное значение.",
+  "{field} must be a valid HTTPS URL.": "В поле {field} нужна корректная HTTPS-ссылка.",
+  "Saved settings were not loaded: {field}": "Сохранённые настройки не загружены: {field}",
   'General': 'Основное', 'Profiles': 'Профили', 'Text': 'Текст', 'Images': 'Изображения',
   'Buttons & timer': 'Кнопки и таймер', 'Rules': 'Правила', 'Preview': 'Предпросмотр',
   'AdvancedRPC settings': 'Настройки AdvancedRPC', 'Retry': 'Повторить', 'Discard unsaved edits': 'Отменить несохранённые изменения',
@@ -94,21 +113,37 @@ const ru = {
 
 const contexts = {
   rls_career: 'RLS Career Overhaul',
-  any: 'Any', menu: 'Main menu', loading: 'Loading', freeroam: 'Free roam', career: 'Career', career_delivery: 'Deliveries', career_mission: 'Career missions', career_shopping: 'Part shopping', career_tutorial: 'Career tutorial', career_walking: 'Career walking', career_garage: 'Career garage', mission: 'Mission', scenario: 'Scenario', editor: 'Editor', photo: 'Photo mode', replay: 'Replay', walking: 'Walking', beammp: 'BeamMP', splitscreen: 'Split Screen',
+  route: 'GPS route', race: 'Racing', drift: 'Drifting', any: 'Any', menu: 'Main menu', loading: 'Loading', freeroam: 'Free roam', career: 'Career', career_delivery: 'Deliveries', career_mission: 'Career missions', career_shopping: 'Part shopping', career_tutorial: 'Career tutorial', career_walking: 'Career walking', career_garage: 'Career garage', mission: 'Mission', scenario: 'Scenario', editor: 'Editor', photo: 'Photo mode', replay: 'Replay', walking: 'Walking', beammp: 'BeamMP', splitscreen: 'Split Screen',
 }
 
 export const contextLabel = value => contexts[value] || value
-export const resolveLanguage = (value = 'auto', gameLanguage = 'en') => (value === 'auto' ? gameLanguage : value).toLowerCase().startsWith('ru') ? 'ru' : 'en'
+export const dictionaries = { ru, de, fr }
+export function resolveLanguage(value = 'auto', gameLanguage = 'en') {
+  const code = String(value === 'auto' ? gameLanguage : value).toLowerCase().split(/[-_]/)[0]
+  return Object.prototype.hasOwnProperty.call(dictionaries, code) ? code : 'en'
+}
 
 export function translate(text, language, values) {
   if (typeof text !== 'string') return text
-  let result = language === 'ru' ? ru[text] || text : text
-  if (language === 'ru' && result === text) {
-    result = result.replace(/^Unknown variable: (.+)$/, 'Неизвестная переменная: $1')
-      .replace(/^(.+) was shortened to fit Discord\.$/, 'Поле $1 сокращено до лимита Discord.')
-      .replace(/^(.+) is invalid or too long\.$/, 'Поле $1 содержит неверное или слишком длинное значение.')
-      .replace(/^(.+) (?:is not|must be) a valid HTTPS URL\.$/, 'В поле $1 нужна корректная HTTPS-ссылка.')
-    if (text.startsWith('Saved settings were not loaded: ')) result = 'Сохранённые настройки не загружены: ' + translate(text.slice(31), language)
+  const dictionary = dictionaries[language]
+  let result = dictionary && Object.prototype.hasOwnProperty.call(dictionary, text) ? dictionary[text] : text
+  if (dictionary && result === text) {
+    for (const [pattern, template] of warnings) {
+      const match = text.match(pattern)
+      if (match) {
+        const part = match[1]
+        const detail = Object.prototype.hasOwnProperty.call(dictionary, part) ? dictionary[part] : part
+        result = dictionary[template].replace('{field}', () => detail)
+        break
+      }
+    }
   }
   return values ? result.replace(/\{(\w+)\}/g, (match, key) => values[key] === undefined ? match : String(values[key])) : result
 }
+const warnings = [
+  [/^Unknown variable: (.+)$/, 'Unknown variable: {field}'],
+  [/^(.+) was shortened to fit Discord\.$/, '{field} was shortened to fit Discord.'],
+  [/^(.+) is invalid or too long\.$/, '{field} is invalid or too long.'],
+  [/^(.+) (?:is not|must be) a valid HTTPS URL\.$/, '{field} must be a valid HTTPS URL.'],
+  [/^Saved settings were not loaded: (.+)$/, 'Saved settings were not loaded: {field}'],
+]

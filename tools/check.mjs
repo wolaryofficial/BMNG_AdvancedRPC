@@ -21,10 +21,10 @@ export async function lua(code) {
   if (/^(error|compile error):/i.test(result)) throw new Error(result)
   try { return JSON.parse(result) } catch { return result }
 }
-export async function ui(js) {
+export async function ui(js, attempts = 8) {
   const tag = 'arpc-' + ++requestId
   const body = `if(window.__advancedRpcProbe?.tag===${JSON.stringify(tag)})return window.__advancedRpcProbe;try{return window.__advancedRpcProbe={tag:${JSON.stringify(tag)},data:(function(){${js}})()}}catch(e){return window.__advancedRpcProbe={tag:${JSON.stringify(tag)},error:String(e)}}`
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < attempts; i++) {
     const result = await call('ui_eval', { js: body })
     let decoded
     try { decoded = JSON.parse(result) } catch { decoded = result }
@@ -51,7 +51,7 @@ async function main() {
     }
   }
   const sourceTable = '{' + Object.entries(luaSources).map(([path, source]) => `[ ${quote(path)} ]=${quote(source)}`).join(',') + '}'
-  const results = await lua(`local sources=${sourceTable} local results={} for path,source in pairs(sources) do local fn,err=loadstring(source,path) results[#results+1]={name='compile '..path,passed=fn~=nil,error=err} end local testSource=sources[ ${quote(root.replaceAll('\\', '/') + '/tests/unit.lua')} ] local test=assert(loadstring(testSource,'tests'))() local extra=test(sources) for _,result in ipairs(extra) do results[#results+1]=result end return jsonEncode(results)`)
+  const results = await lua(`local sources=${sourceTable} local results={} for path,source in pairs(sources) do local fn,err=loadstring(source,path) results[#results+1]={name='compile '..path,passed=fn~=nil,error=err} end local testSource=sources[ ${quote(root.replaceAll('\\', '/') + '/tests/unit.lua')} ] local test=assert(loadstring(testSource,'tests'))() local extra=test(sources,${process.argv.includes('--no-rls')}) for _,result in ipairs(extra) do results[#results+1]=result end return jsonEncode(results)`)
   for (const result of results) console.log(`${result.passed ? 'PASS' : 'FAIL'} ${result.name}${result.error ? ': ' + result.error : ''}`)
   assert(results.every(x => x.passed), 'Lua checks failed')
 
@@ -86,10 +86,23 @@ async function main() {
   await model.dispose()
   assert.equal(settings.enabled, false)
   console.log('PASS UI patch merging, revision conflict, failed-save retry, close flush, source hygiene')
-  const { translate, resolveLanguage, contextLabel } = await import(pathToFileURL(resolve(root, 'ui/ui-vue/mods/AdvancedRPC/i18n.js')))
+  const { translate, resolveLanguage, contextLabel, dictionaries } = await import(pathToFileURL(resolve(root, 'ui/ui-vue/mods/AdvancedRPC/i18n.js')))
+  const keys = Object.keys(dictionaries.ru).sort()
+  const placeholders = value => (value.match(/\{\w+\}/g) || []).sort()
+  for (const [locale, dictionary] of Object.entries(dictionaries)) {
+    assert.deepEqual(Object.keys(dictionary).sort(), keys, locale)
+    for (const key of keys) {
+      assert(dictionary[key].trim(), locale + ': ' + key)
+      assert.deepEqual(placeholders(dictionary[key]), placeholders(key), locale + ': ' + key)
+    }
+  }
   assert.equal(resolveLanguage('auto', 'ru-RU'), 'ru')
   assert.equal(resolveLanguage('en', 'ru-RU'), 'en')
-  assert.equal(resolveLanguage('auto', 'de-DE'), 'en')
+  assert.equal(resolveLanguage('auto', 'de-DE'), 'de')
+  assert.equal(resolveLanguage('auto', 'fr_CA'), 'fr')
+  assert.equal(resolveLanguage('auto', 'it-IT'), 'en')
+  assert.equal(translate('Unknown variable: speedtest', 'de'), 'Unbekannte Variable: speedtest')
+  assert.equal(translate('Image loaded: {width} × {height}.', 'fr', { width: 40, height: 50 }), 'Image chargée : 40 × 50.')
   assert.equal(translate('General', 'ru'), 'Основное')
   assert.equal(translate('General', 'en'), 'General')
   assert.equal(translate(contextLabel('career_delivery'), 'ru'), 'Доставки')
